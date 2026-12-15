@@ -3,9 +3,9 @@
  * -------------------------------------------------------------------------------
  * - Decodes lossless 16-bit RG-packed planar Z-depth (0.38 mm precision across 25 m)
  * - Unprojects 90-degree square cubemap faces into exact real-world Three.js meters
- * - Foreground silhouette dilation prevents stretched spiderweb triangles while high-res
- *   RGBA alpha cutouts clip cleanly against the solid Layer 0 inpainted background shell
- * - Supports live A/B switching between Multi-Layer Parallax, Single-Layer Depth, and Flat 360
+ * - Foreground 3x3 nearest-valid depth filtering eliminates antialiased holdout Z-spikes
+ *   and creates a watertight skirt cleanly clipped by high-res RGBA WebP/PNG alpha
+ * - Supports live A/B switching between Multi-Layer Parallax, Layer 0 Shell, and Flat 360
  */
 
 export const CUBEMAP_FACE_BASES = {
@@ -27,7 +27,7 @@ export const depthShellVertexShader = /* glsl */ `
   uniform float uDepthStrength;    // 1.0 = True Metric Parallax, 0.0 = Flat 360 Sphere
   uniform float uFlatRadius;       // Sphere radius when uDepthStrength == 0.0
   uniform float uIsForeground;     // 0.0 = Layer 0 Shell, 1.0 = Layer 1 Foreground RGBA
-  uniform float uTexelStep;        // Sampling step for foreground dilation & stretch guard
+  uniform float uTexelStep;        // Grid step for foreground nearest-valid filtering
   uniform float uDepthBias;        // Tiny depth offset so foreground cleanly sorts ahead of shell
 
   varying vec2 vUv;
@@ -54,57 +54,67 @@ export const depthShellVertexShader = /* glsl */ `
     vec2 centerDV = sampleDepthAndValid(uv);
     float z = centerDV.x;
     float valid = centerDV.y;
-
-    // Measure local depth discontinuity across grid step to detect inter-object jumps
-    float s = uTexelStep;
-    vec2 dvL = sampleDepthAndValid(uv + vec2(-s, 0.0));
-    vec2 dvR = sampleDepthAndValid(uv + vec2( s, 0.0));
-    vec2 dvD = sampleDepthAndValid(uv + vec2(0.0, -s));
-    vec2 dvU = sampleDepthAndValid(uv + vec2(0.0,  s));
+    vStretch = 0.0;
 
     if (uIsForeground > 0.5) {
-      // Foreground silhouette skirt dilation: if this vertex lands just outside an RGBA cutout,
-      // borrow the nearest valid neighbor's depth so boundary triangles stay crisp and flat
-      // instead of snapping back to uFarMeters! High-res RGBA alpha cleanly clips the edge.
-      if (valid < 0.5) {
-        float bestZ = uFarMeters;
-        float found = 0.0;
-        vec2 offsets[8];
-        offsets[0] = vec2(-s, 0.0);
-        offsets[1] = vec2( s, 0.0);
-        offsets[2] = vec2(0.0, -s);
-        offsets[3] = vec2(0.0,  s);
-        offsets[4] = vec2(-s, -s);
-        offsets[5] = vec2( s, -s);
-        offsets[6] = vec2(-s,  s);
-        offsets[7] = vec2( s,  s);
-        for (int i = 0; i < 8; i++) {
-          vec2 ndv = sampleDepthAndValid(uv + offsets[i]);
-          if (ndv.y > 0.5 && ndv.x < bestZ) {
-            bestZ = ndv.x;
-            found = 1.0;
-          }
-        }
-        if (found > 0.5) {
-          z = bestZ;
-          valid = 1.0;
+      // Sample a 3x3 grid-cell footprint + tighter inner ring around this vertex and pick
+      // the NEAREST valid foreground depth. This simultaneously:
+      //   1. Rejects any antialiased silhouette pixel that picked up holdout background Z
+      //   2. Builds a smooth, watertight skirt around thin geometry (pendant rods, chair legs)
+      //      so high-res RGBA alpha clips cleanly without punching notches in curved edges!
+      float s = uTexelStep;
+      float sHalf = s * 0.5;
+      float bestZ = uFarMeters;
+      float farValidZ = 0.0;
+      float found = 0.0;
+
+      if (centerDV.y > 0.5) {
+        bestZ = min(bestZ, centerDV.x);
+        farValidZ = max(farValidZ, centerDV.x);
+        found = 1.0;
+      }
+
+      vec2 ring[12];
+      ring[0]  = vec2(-sHalf, 0.0);
+      ring[1]  = vec2( sHalf, 0.0);
+      ring[2]  = vec2(0.0, -sHalf);
+      ring[3]  = vec2(0.0,  sHalf);
+      ring[4]  = vec2(-s, 0.0);
+      ring[5]  = vec2( s, 0.0);
+      ring[6]  = vec2(0.0, -s);
+      ring[7]  = vec2(0.0,  s);
+      ring[8]  = vec2(-s, -s);
+      ring[9]  = vec2( s, -s);
+      ring[10] = vec2(-s,  s);
+      ring[11] = vec2( s,  s);
+
+      for (int i = 0; i < 12; i++) {
+        vec2 ndv = sampleDepthAndValid(uv + ring[i]);
+        if (ndv.y > 0.5) {
+          bestZ = min(bestZ, ndv.x);
+          farValidZ = max(farValidZ, ndv.x);
+          found = 1.0;
         }
       }
 
-      // Compute max jump among valid neighbors to clip stretched webs between separate objects
-      float minN = z;
-      float maxN = z;
-      if (dvL.y > 0.5) { minN = min(minN, dvL.x); maxN = max(maxN, dvL.x); }
-      if (dvR.y > 0.5) { minN = min(minN, dvR.x); maxN = max(maxN, dvR.x); }
-      if (dvD.y > 0.5) { minN = min(minN, dvD.x); maxN = max(maxN, dvD.x); }
-      if (dvU.y > 0.5) { minN = min(minN, dvU.x); maxN = max(maxN, dvU.x); }
-      vStretch = maxN - minN;
-      z = max(uNearMeters, z - uDepthBias);
-    } else {
-      // Layer 0 architectural shell stays watertight (no background cracks)
-      float minN = min(min(dvL.x, dvR.x), min(dvD.x, dvU.x));
-      float maxN = max(max(dvL.x, dvR.x), max(dvD.x, dvU.x));
-      vStretch = maxN - minN;
+      if (found > 0.5) {
+        z = max(uNearMeters, bestZ - uDepthBias);
+        valid = 1.0;
+        // Measure depth spread strictly inside the tighter half-step kernel for clean object separation
+        float innerMin = uFarMeters;
+        float innerMax = 0.0;
+        for (int i = 0; i < 4; i++) {
+          vec2 idv = sampleDepthAndValid(uv + ring[i]);
+          if (idv.y > 0.5 && idv.x < bestZ + 1.8) {
+            innerMin = min(innerMin, idv.x);
+            innerMax = max(innerMax, idv.x);
+          }
+        }
+        vStretch = (innerMax > innerMin) ? (innerMax - innerMin) : 0.0;
+      } else {
+        z = uFarMeters;
+        valid = 0.0;
+      }
     }
 
     // True metric planar Z-unprojection vs Flat 360 sphere unprojection
@@ -140,17 +150,13 @@ export const depthShellFragmentShader = /* glsl */ `
     vec4 color = texture2D(uColorMap, vUv);
 
     if (uIsForeground > 0.5) {
-      // Discard transparent pixels cleanly so Layer 0 background shines through
-      if (color.a < 0.08 || vValid < 0.25) {
+      // Crisp high-res RGBA cutout so Layer 0 inpainted background shows cleanly behind
+      if (color.a < 0.12 || vValid < 0.25) {
         discard;
       }
-      // Guard against stretched triangles jumping between distinct foreground objects
-      // (e.g., front barstool at 1.8m bridging to island countertop at 2.6m)
-      if (uDepthStrength > 0.1) {
-        float slope = fwidth(vLinearZ);
-        if (vStretch > uEdgeGuardMeters || slope > uEdgeGuardMeters * 0.65) {
-          discard;
-        }
+      // Only clip large inter-object depth jumps (e.g. near stool jumping to distant object)
+      if (uDepthStrength > 0.1 && vStretch > uEdgeGuardMeters) {
+        discard;
       }
       gl_FragColor = vec4(color.rgb, color.a * uOpacity);
     } else {

@@ -21,7 +21,7 @@ const state = {
   activeNodeIndex: 0,
   activeVariantId: null,
   viewModeIndex: 0,
-  edgeGuardMeters: 0.55,
+  edgeGuardMeters: 1.25,
   autoSway: isMobile, // Enable gentle parallax sway on mobile by default so 3D depth pops immediately!
   gyroEnabled: false,
   gyroBaseline: null,
@@ -619,6 +619,12 @@ function bindUi() {
 // --- Optional Local Server Detection (Auto-disables cleanly on GitHub Pages static hosting!) ---
 async function connectLiveEventsIfLocalServer() {
   const companionLink = document.getElementById("companion-link");
+  // Skip backend probe on static hosting domains (zero 404 console noise!)
+  if (window.location.hostname.endsWith(".github.io")) {
+    state.hasLocalBackend = false;
+    if (companionLink) companionLink.style.display = "none";
+    return;
+  }
   try {
     const res = await fetch("./api/status", { cache: "no-store" });
     if (!res.ok) throw new Error("static");

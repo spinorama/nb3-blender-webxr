@@ -123,6 +123,7 @@ class XRButton {
 			disableButton();
 
 			button.textContent = 'XR NOT SUPPORTED';
+			button.style.display = 'none';
 
 		}
 
