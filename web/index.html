@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Track A • Blender + Nano Banana 3 WebXR Parallax</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #0b0d11;
+      color: #eef2f7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #viewport {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+    #desktop-hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(13, 17, 25, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(116, 185, 255, 0.28);
+      border-radius: 14px;
+      z-index: 20;
+      font-size: 13px;
+    }
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #74b9ff;
+      margin-right: 6px;
+    }
+    .field {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .field label {
+      color: #9aa7b8;
+      font-size: 12px;
+    }
+    select, button {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f3f6fa;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    select option {
+      background: #141923;
+      color: #eef2f7;
+    }
+    button:hover {
+      background: rgba(116, 185, 255, 0.22);
+      border-color: rgba(116, 185, 255, 0.55);
+    }
+    button.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    input[type="range"] {
+      width: 82px;
+      accent-color: #60a5fa;
+    }
+    .spacer { flex: 1; }
+    .pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .companion-link {
+      display: none;
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(147, 197, 253, 0.3);
+    }
+    .companion-link:hover {
+      background: rgba(147, 197, 253, 0.15);
+    }
+    #bottom-bar {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      padding: 8px 12px;
+      background: rgba(13, 17, 25, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      z-index: 20;
+      max-width: 460px;
+      line-height: 1.45;
+    }
+    #status-line {
+      color: #93c5fd;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    /* Compact touch-friendly dock for Mobile Phones & Tablets */
+    #mobile-dock {
+      display: none;
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 25;
+      padding: 8px;
+      gap: 6px;
+      justify-content: center;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      background: rgba(13, 17, 25, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(116, 185, 255, 0.3);
+      border-radius: 14px;
+    }
+    #mobile-dock button {
+      flex: 1 0 auto;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    @media (max-width: 760px) {
+      #desktop-hud {
+        display: none;
+      }
+      #bottom-bar {
+        top: max(10px, env(safe-area-inset-top));
+        bottom: auto;
+        left: 10px;
+        right: 10px;
+        max-width: none;
+        padding: 7px 10px;
+        font-size: 11px;
+      }
+      .desktop-hints {
+        display: none;
+      }
+      #mobile-dock {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div id="desktop-hud">
+    <span class="brand">NB3 × Blender Track A</span>
+
+    <div class="field">
+      <label for="mode-select">Mode</label>
+      <select id="mode-select"></select>
+    </div>
+
+    <div class="field">
+      <label for="variant-select">Design</label>
+      <select id="variant-select"></select>
+    </div>
+
+    <div class="field">
+      <label for="node-select">Node</label>
+      <select id="node-select"></select>
+    </div>
+
+    <div class="field" title="Clips stretched foreground edges between separate objects">
+      <label for="edge-slider">Edge Guard</label>
+      <input id="edge-slider" type="range" min="0.15" max="1.50" step="0.05" value="0.55" />
+      <span id="edge-val">0.55m</span>
+    </div>
+
+    <button id="sway-btn" type="button">Auto Head-Sway</button>
+    <button id="recenter-btn" type="button">Recenter</button>
+
+    <div class="spacer"></div>
+    <a id="companion-link" class="companion-link" href="./companion.html" target="_blank">Designer Panel ↗</a>
+    <span id="fps-pill" class="pill">-- FPS</span>
+  </div>
+
+  <div id="bottom-bar">
+    <div id="status-line">Initializing spatial layers...</div>
+    <div class="desktop-hints">
+      <strong>Desktop:</strong> Drag to look • <code>WASD</code>/<code>Q,E</code> lean head • <code>1/2/3</code> A/B mode • <code>V</code> variant • <code>N</code> node<br />
+      <strong>Quest 3:</strong> Right Trigger/A = A/B Parallax vs Flat 360 • Left Trigger/X = Variant • B/Grip = Next Node
+    </div>
+  </div>
+
+  <div id="mobile-dock">
+    <button id="m-mode-btn" type="button">A/B: Parallax</button>
+    <button id="m-var-btn" type="button">Day</button>
+    <button id="m-node-btn" type="button">Node 1</button>
+    <button id="m-sway-btn" type="button" class="active">Sway</button>
+    <button id="m-gyro-btn" type="button">Gyro</button>
+  </div>
+
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>

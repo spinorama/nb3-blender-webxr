@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Designer Companion • Live Quest 3 Push & Nano Banana 3 Edits</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 960px;
+      margin-inline: auto;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; color: #74b9ff; }
+    .sub { color: #8b949e; margin-bottom: 20px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: #c9d1d9; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button {
+      background: #21262d;
+      color: #f0f6fc;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { border-color: #58a6ff; background: #1f2937; }
+    button.primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    textarea, select, input {
+      width: 100%;
+      background: #0d1117;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 13px;
+      font-family: inherit;
+      margin-bottom: 10px;
+    }
+    .log {
+      background: #090c10;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      color: #8b949e;
+      min-height: 110px;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge.ok { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .badge.warn { background: rgba(250,204,21,0.14); color: #fde047; border: 1px solid rgba(250,204,21,0.35); }
+    .preview-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .preview-strip img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+    }
+  </style>
+</head>
+<body>
+  <h1>Designer Companion • Live Quest 3 Session Control</h1>
+  <div class="sub">
+    Drive your client's live Meta Quest 3 WebXR headset from this laptop/tablet. Every push hot-swaps textures inside VR without exiting the headset.
+    <span id="api-badge" class="badge warn">Checking API...</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Live Headset Controls (Instant Push)</h2>
+      <div class="row">
+        <button onclick="pushState({viewModeIndex: 0})">Track A: Multi-Layer Parallax</button>
+        <button onclick="pushState({viewModeIndex: 1})">Layer 0 Inpainted Shell</button>
+        <button onclick="pushState({viewModeIndex: 2})">Flat 360° (Before)</button>
+      </div>
+
+      <label style="font-size:12px; color:#8b949e;">Active Design Variant</label>
+      <div id="variant-buttons" class="row"></div>
+
+      <label style="font-size:12px; color:#8b949e;">Room Viewpoint Node</label>
+      <div id="node-buttons" class="row"></div>
+
+      <div class="preview-strip" id="preview-strip"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Live Nano Banana 3 Design Swap</h2>
+      <label style="font-size:12px; color:#8b949e;">Base Variant to Edit</label>
+      <select id="source-variant"></select>
+
+      <label style="font-size:12px; color:#8b949e;">Client Design Request (Supports exact HEX codes &amp; lighting)</label>
+      <textarea id="edit-prompt" rows="4">Editorial Architectural Digest photography, matte dark sage green cabinetry #4A5D4E, honed Calacatta Viola marble island, warm brushed brass pendants glowing softly, golden hour sunset streaming through black steel windows, photorealistic materials</textarea>
+
+      <div class="row">
+        <button class="primary" id="run-nb3-btn" onclick="triggerNb3Edit()">Run Nano Banana 3 &amp; Push to Quest</button>
+        <button onclick="fillPreset('japandi')">Preset: Warm Japandi</button>
+        <button onclick="fillPreset('moody')">Preset: Moody Espresso Dusk</button>
+        <button onclick="fillPreset('coastal')">Preset: Sunlit Limestone</button>
+      </div>
+
+      <div id="log" class="log">Ready. Open the viewer URL on Quest 3 to sync live.</div>
+    </div>
+  </div>
+
+  <script>
+    const bundle = new URLSearchParams(window.location.search).get("bundle") || "demo_kitchen";
+    let manifest = null;
+
+    const PRESETS = {
+      japandi: "Photorealistic Japandi interior photography, pale rift-cut white oak cabinetry, warm limewash plaster walls #EAE4DC, honed travertine island, soft diffused overcast morning daylight, linen textures, 35mm architectural lens",
+      moody: "Photorealistic luxury architectural twilight photography, smoked espresso walnut cabinetry #2B211B, dark soapstone island, warm 2700K glowing amber brass globe pendants, deep twilight blue exterior courtyard",
+      coastal: "Bright sunlit California coastal modern photography, bleached oak floors, matte sand cabinetry #D6C7B2, honed Taj Mahal quartzite island, crisp morning sunlight casting warm shadows across the floor",
+    };
+
+    function fillPreset(k) {
+      document.getElementById("edit-prompt").value = PRESETS[k];
+    }
+
+    function log(msg) {
+      const el = document.getElementById("log");
+      el.textContent += `\n[${new Date().toLocaleTimeString()}] ${msg}`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function refreshStatus() {
+      const st = await (await fetch("/api/status")).json();
+      const badge = document.getElementById("api-badge");
+      if (st.hasGeminiApiKey) {
+        badge.className = "badge ok";
+        badge.textContent = "GEMINI_API_KEY Connected (Nano Banana 3 Ready)";
+      } else {
+        badge.className = "badge warn";
+        badge.textContent = "Offline Mode (Set GEMINI_API_KEY for Live NB3 Edits)";
+      }
+
+      manifest = await (await fetch(`/bundles/${bundle}/manifest.json?t=${Date.now()}`)).json();
+      renderControls();
+    }
+
+    function renderControls() {
+      const vb = document.getElementById("variant-buttons");
+      vb.innerHTML = manifest.variants.map(v =>
+        `<button class="${v.id === manifest.activeVariant ? 'primary' : ''}" onclick="pushState({activeVariant:'${v.id}'})">${v.label}</button>`
+      ).join("");
+
+      const nb = document.getElementById("node-buttons");
+      nb.innerHTML = manifest.nodes.map((n, i) =>
+        `<button onclick="pushState({nodeIndex:${i}})">${n.label}</button>`
+      ).join("");
+
+      const sel = document.getElementById("source-variant");
+      sel.innerHTML = manifest.variants.map(v =>
+        `<option value="${v.id}" ${v.id === manifest.activeVariant ? 'selected' : ''}>${v.label}</option>`
+      ).join("");
+
+      const activeVar = manifest.variants.find(v => v.id === manifest.activeVariant) || manifest.variants[0];
+      const nodeId = manifest.nodes[0].id;
+      const strip = document.getElementById("preview-strip");
+      strip.innerHTML = ["nz", "px", "nx"].map(face =>
+        `<img src="/bundles/${bundle}/nodes/${nodeId}/${activeVar.combinedDir}/${face}.png?t=${Date.now()}" alt="${face}" />`
+      ).join("");
+    }
+
+    async function pushState(payload) {
+      payload.bundle = bundle;
+      await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      log(`Pushed live update to Quest 3: ${JSON.stringify(payload)}`);
+      if (payload.activeVariant) {
+        manifest.activeVariant = payload.activeVariant;
+        renderControls();
+      }
+    }
+
+    async function triggerNb3Edit() {
+      const btn = document.getElementById("run-nb3-btn");
+      const prompt = document.getElementById("edit-prompt").value.trim();
+      const source = document.getElementById("source-variant").value;
+      if (!prompt) return;
+      btn.disabled = true;
+      log("Calling gemini-nano-banana-3 across all 6 cubemap faces (parallel)...");
+      try {
+        const res = await fetch("/api/nb3-edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bundle, sourceVariant: source, prompt }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Edit failed");
+        log(`SUCCESS! Created variant '${data.variantId}' and pushed live to Quest 3!`);
+        await refreshStatus();
+      } catch (err) {
+        log(`ERROR: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    refreshStatus();
+  </script>
+</body>
+</html>

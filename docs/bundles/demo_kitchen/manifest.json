@@ -1,0 +1,60 @@
+{
+  "bundleName": "demo_kitchen",
+  "resolution": 1024,
+  "nearMeters": 0.15,
+  "farMeters": 25.0,
+  "depthEncoding": "rg16_planar_z",
+  "faces": [
+    "nz",
+    "px",
+    "pz",
+    "nx",
+    "py",
+    "ny"
+  ],
+  "nodes": [
+    {
+      "id": "xr_node_01",
+      "label": "XR Node 01",
+      "positionThree": [
+        0.0,
+        1.6,
+        1.55
+      ],
+      "eyeHeight": 1.6,
+      "hasForegroundLayer": true
+    },
+    {
+      "id": "xr_node_02",
+      "label": "XR Node 02",
+      "positionThree": [
+        -0.85,
+        1.6,
+        0.35
+      ],
+      "eyeHeight": 1.6,
+      "hasForegroundLayer": true
+    }
+  ],
+  "variants": [
+    {
+      "id": "blender_base",
+      "label": "Blender Base (EEVEE)",
+      "source": "blender",
+      "shellRgbDir": "shell_rgb",
+      "fgRgbaDir": "fg_rgba",
+      "combinedDir": "combined"
+    },
+    {
+      "id": "offline_golden_dusk",
+      "label": "Golden Dusk (Offline Preview)",
+      "source": "offline_preview",
+      "prompt": "Warm architectural twilight preview (no API key required)",
+      "shellRgbDir": "variants/offline_golden_dusk/shell_rgb",
+      "fgRgbaDir": "variants/offline_golden_dusk/fg_rgba",
+      "combinedDir": "variants/offline_golden_dusk/combined"
+    }
+  ],
+  "activeVariant": "blender_base",
+  "colorExt": "webp"
+}

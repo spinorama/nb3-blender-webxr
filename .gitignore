@@ -1,0 +1,18 @@
+# Local Python environment & caches
+.venv/
+__pycache__/
+*.pyc
+
+# Local self-signed TLS certs & secrets (NEVER commit!)
+certs/
+*.key
+*.crt
+*.pem
+.env
+
+# Raw heavy uncompressed Blender exports (optimized static WebP + lossless depth live in docs/bundles/)
+/bundles/
+
+# Blender backups
+*.blend1
+*.blend2
